@@ -1,10 +1,5 @@
-use serde::Deserialize;
 use reqwest::header::HeaderMap;
-
-#[derive(Deserialize, Debug)]
-pub struct Branch {
-    name: String,
-}
+use crate::github_api::structs::Branch;
 
 pub fn get_branches(owner: String, repo: String, headers: HeaderMap) -> Result<Vec<Branch>, Box<dyn std::error::Error>>  {
     let request_url = format!("https://api.github.com/repos/{owner}/{repo}/branches");
