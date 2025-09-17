@@ -1,3 +1,6 @@
+//! This module provides helper functions for the command-line interface (CLI).
+
+/// Prints a formatted CLI header with the given message.
 pub fn cli_header(message: String) {
     let message_length: usize = message.len();
     let mut border: String = format!("+-");

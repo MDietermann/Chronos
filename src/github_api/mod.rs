@@ -1,34 +1,56 @@
+// This module provides an interface for interacting with the GitHub API.
+
 pub mod branches;
 pub mod commits;
 pub mod structs;
 
 use reqwest::header::{self, HeaderMap};
-use std::{collections::HashMap, env};
+use std::collections::HashMap;
+use tokio::sync::oneshot;
+use tokio::sync::mpsc;
 
 use crate::{
-    cli::helper,
+    config::Config, // Import Config
     github_api::structs::{CommitResponse, GitApiData},
+    action::AppEvent,
 };
 
-fn get_git_api_data() -> GitApiData {
-    let github_token_key = "GITHUB_PAT";
-    let github_email_key = "GITHUB_EMAIL";
-    let github_username_key = "GITHUB_USERNAME";
+/// Retrieves GitHub API data from environment variables.
+///
+/// This function expects `GITHUB_PAT`, `GITHUB_EMAIL`, and `GITHUB_USERNAME`
+/// to be set in the environment. If any of these are missing, it will return an error.
+fn get_git_api_data() -> Result<GitApiData, Box<{ dyn std::error::Error + Send + Sync }>> {
+    let config = Config::load(); // Load the config
 
-    GitApiData {
-        pat: env::var(github_token_key)
-            .expect("GITHUB_PAT must be set. Use \"Chronos config\" to set it."),
-        email: env::var(github_email_key)
-            .expect("GITHUB_EMAIL must be set. Use \"Chronos config\" to set it."),
-        username: env::var(github_username_key)
-            .expect("GITHUB_USERNAME must be set. Use \"Chronos config\" to set it."),
-    }
+    let pat = config
+        .github_pat
+        .ok_or("GITHUB_PAT must be set. Please configure it in the settings.")?;
+    let email = config
+        .github_email
+        .ok_or("GITHUB_EMAIL must be set. Please configure it in the settings.")?;
+    let username = config
+        .github_username
+        .ok_or("GITHUB_USERNAME must be set. Please configure it in the settings.")?;
+
+    Ok(GitApiData {
+        pat,
+        email,
+        username,
+    })
 }
 
-pub fn collect_github_data(
+/// Collects GitHub data for a given repository asynchronously for TUI.
+///
+/// This function fetches branches and commits for the specified repository
+/// using the GitHub API. It can be cancelled via the `cancel_rx` receiver.
+/// It also sends loading events to the TUI via `event_tx`.
+pub async fn collect_github_data_tui(
     repo: String,
-) -> Result<HashMap<String, Vec<structs::CommitResponse>>, Box<dyn std::error::Error>> {
-    let api_data: GitApiData = get_git_api_data();
+    mut cancel_rx: oneshot::Receiver<()>,
+    event_tx: tokio::sync::mpsc::Sender<AppEvent>,
+) -> Result<HashMap<String, Vec<structs::CommitResponse>>, Box<{ dyn std::error.Error + Send + Sync }>>
+{
+    let api_data: GitApiData = get_git_api_data()?; // Handle the Result here
 
     let mut headers = HeaderMap::new();
     let auth_value = format!("Bearer {}", api_data.pat.clone());
@@ -42,29 +64,50 @@ pub fn collect_github_data(
         header::HeaderValue::from_str(&auth_value)?,
     );
 
-    helper::cli_header("GIT BRANCHES".to_string());
-
-    println!("Fetching Branches for Repository {:?}...", repo);
-    let branches: Vec<structs::Branch> =
-        branches::get_branches(api_data.username.clone(), repo.clone(), headers.clone())
-            .expect("Branches could not be fetched!");
-    println!("Found {}  Branches!\n", branches.len());
+    let branches: Vec<structs::Branch> = tokio::select! {
+        _ = &mut cancel_rx => {
+            event_tx.send(AppEvent::StopLoading).await.unwrap();
+            return Err("Operation cancelled".into());
+        }
+        result = branches::get_branches(api_data.username.clone(), repo.clone(), headers.clone(), event_tx.clone()) => {
+            result? // Use ? to propagate errors
+        }
+    };
 
     let mut commits_map: HashMap<String, Vec<structs::CommitResponse>> = HashMap::new();
-    helper::cli_header("GIT COMMITS".to_string());
     for branch in &branches {
-        println!("Fetching Commits for Branch {:?}...", branch);
-        let commit: Vec<CommitResponse> = commits::get_commits(
-            api_data.username.clone(),
-            repo.clone(),
-            branch.name.clone(),
-            api_data.email.clone(),
-            headers.clone(),
-        )
-        .expect("Commits could not be fetched!");
+        let commit: Vec<CommitResponse> = tokio::select! {
+            _ = &mut cancel_rx => {
+                event_tx.send(AppEvent::StopLoading).await.unwrap();
+                return Err("Operation cancelled".into());
+            }
+            result = commits::get_commits(
+                api_data.username.clone(),
+                repo.clone(),
+                branch.name.clone(),
+                api_data.email.clone(),
+                headers.clone(),
+                event_tx.clone(),
+            ) => {
+                result? // Use ? to propagate errors
+            }
+        };
         commits_map.insert(branch.name.clone(), commit);
     }
-    helper::cli_header("Finished Fetching Commits!".to_string());
 
     Ok(commits_map)
+}
+
+/// Collects GitHub data for a given repository asynchronously.
+///
+/// This function fetches branches and commits for the specified repository
+/// using the GitHub API. It can be cancelled via the `cancel_rx` receiver.
+pub async fn collect_github_data(
+    repo: String,
+    mut cancel_rx: oneshot::Receiver<()>,
+) -> Result<HashMap<String, Vec<structs::CommitResponse>>, Box<{ dyn std::error.Error + Send + Sync }>>
+{
+    // Create a dummy mpsc channel for the CLI, as it doesn't have a TUI to send events to.
+    let (event_tx, _event_rx) = mpsc::channel::<AppEvent>(1);
+    collect_github_data_tui(repo, cancel_rx, event_tx).await
 }

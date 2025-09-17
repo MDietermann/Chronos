@@ -1,6 +1,8 @@
+//! This module defines the data structures for command-line arguments.
+
 use clap::Parser;
 
-/// Chronos - A CLI tool to interact with the GitHub API
+/// Arguments for the configuration command.
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
 pub struct ConfigArgs {
@@ -20,6 +22,7 @@ pub struct ConfigArgs {
     pub email: String,
 }
 
+/// Arguments for the report generation command.
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
 pub struct ReportGenArgs {

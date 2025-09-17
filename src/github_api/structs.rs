@@ -1,13 +1,14 @@
+//! This module defines data structures for GitHub API responses and configuration.
+
 use serde::{Deserialize, Serialize};
 
-// Branches
+/// Represents a GitHub branch.
 #[derive(Deserialize, Debug)]
 pub struct Branch {
     pub name: String,
 }
 
-
-// Commits
+/// Represents a GitHub commit response.
 #[derive(Deserialize, Debug, Serialize)]
 pub struct CommitResponse {
     pub url: String,
@@ -17,6 +18,7 @@ pub struct CommitResponse {
     //pub committer: User,
 }
 
+/// Represents a commit within a `CommitResponse`.
 #[derive(Deserialize, Debug, Serialize)]
 pub struct Commit {
     pub url: String,
@@ -25,6 +27,7 @@ pub struct Commit {
     pub message: String,
 }
 
+/// Represents the author of a commit.
 #[derive(Deserialize, Debug, Serialize)]
 pub struct Author {
     pub name: String,
@@ -32,6 +35,7 @@ pub struct Author {
     pub date: String,
 }
 
+/// Represents the committer of a commit.
 #[derive(Deserialize, Debug, Serialize)]
 pub struct Committer {
     pub name: String,
@@ -39,12 +43,14 @@ pub struct Committer {
     pub date: String,
 }
 
+/// Represents a tree object in Git.
 #[derive(Deserialize, Debug, Serialize)]
 pub struct Tree {
     pub url: String,
     pub sha: String,
 }
 
+/// Represents the verification status of a commit.
 #[derive(Deserialize, Debug, Serialize)]
 pub struct Verification {
     pub verified: bool,
@@ -54,6 +60,7 @@ pub struct Verification {
     pub verified_at: Option<String>,
 }
 
+/// Represents a GitHub user.
 #[derive(Deserialize, Debug, Serialize)]
 pub struct User {
     pub login: String,
@@ -65,16 +72,17 @@ pub struct User {
     pub site_admin: bool,
 }
 
+/// Represents a parent commit.
 #[derive(Deserialize, Debug, Serialize)]
 pub struct Parent {
     pub url: String,
     pub sha: String,
 }
 
-// Config Data
+/// Configuration data for GitHub API access.
 #[derive(Debug)]
 pub struct GitApiData {
     pub pat: String,
     pub email: String,
-    pub username: String
+    pub username: String,
 }
