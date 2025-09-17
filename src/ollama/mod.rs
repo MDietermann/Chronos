@@ -3,7 +3,7 @@ use ollama_rs::Ollama;
 
 use crate::cli::helper;
 
-const MAIN_PROMPT: &str = "Analyze and Summarize the given Git-Commits JSON-File
+const MAIN_PROMPT: &str = "Analyze and Summarize the \"message\" parameters in this JSON-File.
 JSON-File:\n";
 
 const MODEL: &str = "mistral:7b-instruct";

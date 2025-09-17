@@ -2,74 +2,89 @@ mod cli;
 mod components;
 mod github_api;
 mod ollama;
+mod ratatui_handler;
 
-use clap::CommandFactory;
-use clap::Parser;
+use color_eyre::eyre::Result;
 use dotenv::dotenv;
-use std::collections::HashMap;
+use ratatui::{
+    crossterm::event::{self, Event},
+    widgets::{List, Paragraph, Widget},
+    DefaultTerminal, Frame,
+};
 use std::io::Write;
 
-use crate::cli::commands::{Cli, Commands};
-use crate::cli::helper;
-use crate::github_api::collect_github_data;
-use crate::github_api::structs::CommitResponse;
 use crate::ollama::generate_text;
+use crate::ratatui_handler::list::render_list;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<()> {
     dotenv().ok();
-    helper::cli_header("CHRONOS REPORT GENERATION".to_string());
+    //helper::cli_header(format!("CHRONOS REPORT GENERATION"));
 
-    let cli = Cli::parse();
-    match &cli.command {
-        Some(Commands::Help { name }) => match name {
-            Some(cmd_name) => {
-                let mut cmd = Cli::command();
-                if let Some(subcmd) = cmd.find_subcommand_mut(cmd_name) {
-                    subcmd.print_help().expect("Failed to print help");
-                    println!();
-                } else {
-                    println!("Command '{}' not found.", cmd_name);
+    color_eyre::install()?;
+
+    let terminal = ratatui::init();
+    let result = run(terminal);
+
+    //let cli = Cli::parse();
+    //read_command(cli).await;
+    ratatui::restore();
+    result
+}
+
+fn run(mut terminal: DefaultTerminal) -> Result<()> {
+    loop {
+        // Rendering
+        let _ = terminal.draw(render);
+        // Input Handling
+        if let Event::Key(key) = event::read()? {
+            match key.code {
+                event::KeyCode::Backspace => todo!(),
+                event::KeyCode::Enter => todo!(),
+                event::KeyCode::Left => todo!(),
+                event::KeyCode::Right => todo!(),
+                event::KeyCode::Up => todo!(),
+                event::KeyCode::Down => todo!(),
+                event::KeyCode::Home => todo!(),
+                event::KeyCode::End => todo!(),
+                event::KeyCode::PageUp => todo!(),
+                event::KeyCode::PageDown => todo!(),
+                event::KeyCode::Tab => todo!(),
+                event::KeyCode::BackTab => todo!(),
+                event::KeyCode::Delete => todo!(),
+                event::KeyCode::Insert => todo!(),
+                event::KeyCode::F(_) => todo!(),
+                event::KeyCode::Char(_) => todo!(),
+                event::KeyCode::Null => todo!(),
+                event::KeyCode::Esc => {
+                    break;
                 }
+                event::KeyCode::CapsLock => todo!(),
+                event::KeyCode::ScrollLock => todo!(),
+                event::KeyCode::NumLock => todo!(),
+                event::KeyCode::PrintScreen => todo!(),
+                event::KeyCode::Pause => todo!(),
+                event::KeyCode::Menu => todo!(),
+                event::KeyCode::KeypadBegin => todo!(),
+                event::KeyCode::Media(media_key_code) => todo!(),
+                event::KeyCode::Modifier(modifier_key_code) => todo!(),
             }
-            None => {
-                Cli::command().print_help().expect("Failed to print help");
-                println!();
-            }
-        },
-        Some(Commands::Test) => {
-            println!("Test command executed.");
-        }
-        Some(Commands::ReportGen(_args)) => {
-            let commits_map: HashMap<String, Vec<CommitResponse>> =
-                collect_github_data(_args.repo.clone())
-                    .expect("GitHub data could not be collected!");
-            let json_content = serde_json::to_string_pretty(&commits_map)
-                .expect("Failed to serialize commits map to JSON");
-            let _ = create_log(json_content, _args.repo.clone()).await;
-        }
-        Some(Commands::Config(_args)) => {
-            if !_args.email.is_empty() {
-                let email = _args.email.clone();
-                unsafe { std::env::set_var("GITHUB_EMAIL", email.clone()) };
-                println!("GITHUB_EMAIL set to {}", email);
-            }
-            if !_args.username.is_empty() {
-                let username = _args.username.clone();
-                unsafe { std::env::set_var("GITHUB_USERNAME", username.clone()) };
-                println!("GITHUB_USERNAME set to {}", username);
-            };
-            if !_args.token.is_empty() {
-                let token = _args.token.clone();
-                unsafe { std::env::set_var("GITHUB_PAT", token) };
-                println!("GITHUB_PAT set!");
-            };
-        }
-        None => {
-            Cli::command().print_help().expect("Failed to print help");
-            println!();
         }
     }
+
+    Ok(())
+}
+
+fn render(frame: &mut Frame) {
+    let list_items: Vec<String> = vec![
+        ("Item 1".to_string()),
+        ("Item 2".to_string()),
+        ("Item 3".to_string()),
+    ];
+
+    Paragraph::new("Chronos Report Generator").render(frame.area(), frame.buffer_mut());
+    let list_widget: List = render_list(list_items, "Selection".to_string());
+    frame.render_widget(list_widget, frame.area());
 }
 
 async fn create_log(content: String, repo: String) -> std::io::Result<()> {
