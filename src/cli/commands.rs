@@ -13,7 +13,6 @@ pub struct Cli {
 #[derive(clap::Subcommand)]
 pub enum Commands {
     Help { name: Option<String> },
-    Test,
     ReportGen(ReportGenArgs),
     Config(ConfigArgs)
 }
