@@ -1,9 +1,9 @@
 //! This module provides functions for interacting with GitHub branch data.
 
-use crate::github_api::structs::Branch;
-use reqwest::Client;
-use reqwest::header::HeaderMap;
 use crate::action::AppEvent;
+use crate::github_api::structs::Branch;
+use reqwest::header::HeaderMap;
+use reqwest::Client;
 
 /// Retrieves branches for a given repository asynchronously.
 ///
@@ -14,7 +14,7 @@ pub async fn get_branches(
     repo: String,
     headers: HeaderMap,
     event_tx: tokio::sync::mpsc::Sender<AppEvent>,
-) -> Result<Vec<Branch>, Box<{ dyn std::error.Error + Send + Sync }>> {
+) -> Result<Vec<Branch>, Box<dyn std::error::Error + Send + Sync>> {
     event_tx.send(AppEvent::StartLoading).await.unwrap();
 
     let request_url = format!("https://api.github.com/repos/{owner}/{repo}/branches");
@@ -33,5 +33,5 @@ pub async fn get_branches(
         }
     };
     event_tx.send(AppEvent::StopLoading).await.unwrap();
-    result
+    result.map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)
 }

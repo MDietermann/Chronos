@@ -7,19 +7,18 @@ pub mod structs;
 use reqwest::header::{self, HeaderMap};
 use std::collections::HashMap;
 use tokio::sync::oneshot;
-use tokio::sync::mpsc;
 
 use crate::{
+    action::AppEvent,
     config::Config, // Import Config
     github_api::structs::{CommitResponse, GitApiData},
-    action::AppEvent,
 };
 
 /// Retrieves GitHub API data from environment variables.
 ///
 /// This function expects `GITHUB_PAT`, `GITHUB_EMAIL`, and `GITHUB_USERNAME`
 /// to be set in the environment. If any of these are missing, it will return an error.
-fn get_git_api_data() -> Result<GitApiData, Box<{ dyn std::error::Error + Send + Sync }>> {
+fn get_git_api_data() -> Result<GitApiData, Box<dyn std::error::Error + Send + Sync>> {
     let config = Config::load(); // Load the config
 
     let pat = config
@@ -46,9 +45,10 @@ fn get_git_api_data() -> Result<GitApiData, Box<{ dyn std::error::Error + Send +
 /// It also sends loading events to the TUI via `event_tx`.
 pub async fn collect_github_data_tui(
     repo: String,
-    mut cancel_rx: oneshot::Receiver<()>,
+    mut cancel_rx: oneshot::Receiver<()>, 
     event_tx: tokio::sync::mpsc::Sender<AppEvent>,
-) -> Result<HashMap<String, Vec<structs::CommitResponse>>, Box<{ dyn std::error.Error + Send + Sync }>>
+    progress_tx: tokio::sync::mpsc::Sender<f64>,
+) -> Result<HashMap<String, Vec<structs::CommitResponse>>, Box<dyn std::error::Error + Send + Sync>>
 {
     let api_data: GitApiData = get_git_api_data()?; // Handle the Result here
 
@@ -70,12 +70,15 @@ pub async fn collect_github_data_tui(
             return Err("Operation cancelled".into());
         }
         result = branches::get_branches(api_data.username.clone(), repo.clone(), headers.clone(), event_tx.clone()) => {
-            result? // Use ? to propagate errors
+            let branches = result?;
+            progress_tx.send(0.1).await.unwrap_or_default();
+            branches
         }
     };
 
     let mut commits_map: HashMap<String, Vec<structs::CommitResponse>> = HashMap::new();
-    for branch in &branches {
+    let total_branches = branches.len() as f64;
+    for (i, branch) in branches.iter().enumerate() {
         let commit: Vec<CommitResponse> = tokio::select! {
             _ = &mut cancel_rx => {
                 event_tx.send(AppEvent::StopLoading).await.unwrap();
@@ -93,6 +96,7 @@ pub async fn collect_github_data_tui(
             }
         };
         commits_map.insert(branch.name.clone(), commit);
+        progress_tx.send(0.1 + (i as f64 / total_branches) * 0.9).await.unwrap_or_default();
     }
 
     Ok(commits_map)
@@ -104,10 +108,10 @@ pub async fn collect_github_data_tui(
 /// using the GitHub API. It can be cancelled via the `cancel_rx` receiver.
 pub async fn collect_github_data(
     repo: String,
-    mut cancel_rx: oneshot::Receiver<()>,
-) -> Result<HashMap<String, Vec<structs::CommitResponse>>, Box<{ dyn std::error.Error + Send + Sync }>>
+    cancel_rx: oneshot::Receiver<()>, 
+    event_tx: tokio::sync::mpsc::Sender<AppEvent>,
+    progress_tx: tokio::sync::mpsc::Sender<f64>,
+) -> Result<HashMap<String, Vec<structs::CommitResponse>>, Box<dyn std::error::Error + Send + Sync>>
 {
-    // Create a dummy mpsc channel for the CLI, as it doesn't have a TUI to send events to.
-    let (event_tx, _event_rx) = mpsc::channel::<AppEvent>(1);
-    collect_github_data_tui(repo, cancel_rx, event_tx).await
+    collect_github_data_tui(repo, cancel_rx, event_tx, progress_tx).await
 }

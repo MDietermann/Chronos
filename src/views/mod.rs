@@ -18,7 +18,7 @@ pub mod report_view;
 /// of the correct view based on the `current_state` of the `AppData`.
 pub fn display_view(frame: &mut Frame, app_data: &mut AppData) {
     if app_data.is_loading {
-        let size = frame.size();
+        let size = frame.area();
         let chunks = Layout::default()
             .direction(ratatui::layout::Direction::Vertical)
             .constraints(
@@ -51,8 +51,7 @@ pub fn display_view(frame: &mut Frame, app_data: &mut AppData) {
             AppStates::ReportGeneration => {
                 report_view::render(frame, app_data);
             }
-            AppStates::HelpMenu => {}
-            AppStates::Quit => {}
+
         }
     }
 }

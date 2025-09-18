@@ -10,8 +10,6 @@ pub enum AppStates {
     ReportGeneration,
     /// The configuration menu view.
     ConfigMenu,
-    /// The help menu view.
-    HelpMenu,
-    /// The state for quitting the application.
-    Quit,
+
+
 }

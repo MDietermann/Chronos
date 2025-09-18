@@ -40,7 +40,7 @@ pub fn init() -> HashMap<AppStates, Vec<KeyMap>> {
             },
             KeyMap {
                 key: Some(event::KeyCode::Enter),
-                action: AppAction::NoOp, // Handled in main.rs for menu item selection
+                action: AppAction::Select, // Handled in main.rs for menu item selection
             },
         ],
     );

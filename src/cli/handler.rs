@@ -5,11 +5,10 @@ use crate::{
         commands::{Cli, Commands},
         structs::{ConfigArgs, ReportGenArgs},
     },
-    github_api::{collect_github_data, structs::CommitResponse},
+    github_api::collect_github_data,
 };
 use clap::CommandFactory;
-use std::collections::HashMap;
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 
 /// Reads and executes the given CLI command.
 pub async fn read_command(cli: Cli) {
@@ -51,13 +50,12 @@ fn help_command(name: &Option<String>) {
 
 /// Generates a report based on GitHub data.
 async fn report_gen_command(_args: &ReportGenArgs) {
-    let (tx, rx) = oneshot::channel(); // Create a dummy channel
-    drop(tx); // Drop the sender immediately as we don't need to cancel from here
-
-    let _commits_map: HashMap<String, Vec<CommitResponse>> =
-        collect_github_data(_args.repo.clone(), rx)
-            .await
-            .expect("GitHub data could not be collected!");
+    let (tx, rx) = oneshot::channel();
+    let (event_tx, _) = mpsc::channel(1);
+    let (progress_tx, _) = mpsc::channel(1);
+    collect_github_data(_args.repo.clone(), rx, event_tx, progress_tx)
+        .await
+        .unwrap();
 }
 
 /// Configures GitHub settings via CLI arguments.

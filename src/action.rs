@@ -12,6 +12,7 @@ pub enum AppAction {
     Quit,
     /// Do nothing.
     NoOp,
+    Select,
     /// Switch to a different application state.
     SwitchState(AppStates),
 }
@@ -20,9 +21,11 @@ pub enum AppAction {
 #[derive(Clone)]
 pub enum AppEvent {
     /// An action triggered by the user.
+    #[allow(dead_code)]
     Action(AppAction),
     /// Indicates that a loading operation has started.
     StartLoading,
     /// Indicates that a loading operation has stopped.
     StopLoading,
+    Progress(f64),
 }

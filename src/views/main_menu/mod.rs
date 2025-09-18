@@ -2,42 +2,38 @@
 
 pub mod handler;
 
-use crate::action::AppAction;
-use crate::config::Config;
-use ratatui::{Frame, widgets::ListState};
-
 use crate::{
+    action::AppAction,
     app_data::AppData,
     components::menu_selection::{self, MenuItem},
+    config::Config,
     ratatui_handler::state_machine::AppStates,
 };
+use ratatui::{widgets::ListState, Frame};
 
 /// Initializes the `AppData` for the main menu.
 ///
 /// This function creates the initial state of the application,
 /// including the menu items and the initial application state.
-pub fn init() -> AppData {
+pub fn init(event_tx: tokio::sync::mpsc::Sender<crate::action::AppEvent>) -> AppData {
+    let item1 = MenuItem {
+        text: "Generate Report".to_string(),
+        opts: Box::new(|| AppAction::SwitchState(AppStates::ReportGeneration)),
+    };
+    let item2 = MenuItem {
+        text: "Configuration".to_string(),
+        opts: Box::new(|| AppAction::SwitchState(AppStates::ConfigMenu)),
+    };
+    let item3 = MenuItem {
+        text: "Quit".to_string(),
+        opts: Box::new(|| AppAction::Quit),
+    };
+
     AppData {
         current_state: AppStates::MainMenu,
         input_buffer: String::new(),
-        items: vec![
-            MenuItem {
-                text: "Generate Report".to_string(),
-                opts: Box::new(|| AppAction::SwitchState(AppStates::ReportGeneration)),
-            },
-            MenuItem {
-                text: "Change Configurations".to_string(),
-                opts: Box::new(|| AppAction::SwitchState(AppStates::ConfigMenu)),
-            },
-            MenuItem {
-                text: "Show Help".to_string(),
-                opts: Box::new(|| AppAction::NoOp),
-            },
-            MenuItem {
-                text: "Exit".to_string(),
-                opts: Box::new(|| AppAction::Quit),
-            },
-        ],
+        items: vec![item1, item2, item3],
+        event_tx,
         list_state: ListState::default(),
         config: Config::load(),
         editing_field: None,
@@ -45,6 +41,7 @@ pub fn init() -> AppData {
         report_output: None,
         report_cancellation_tx: None,
         report_task_handle: None,
+        report_progress: 0.0,
         is_loading: false,
     }
 }

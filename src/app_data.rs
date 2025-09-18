@@ -10,8 +10,11 @@ use tokio::task::JoinHandle;
 /// Represents the application's state.
 ///
 /// This struct holds all the data that needs to be persisted across frames.
-#[derive(Default)]
+use crate::action::AppEvent;
+use tokio::sync::mpsc;
+
 pub struct AppData {
+    pub event_tx: mpsc::Sender<AppEvent>,
     /// The list of menu items currently displayed.
     pub items: Vec<MenuItem>,
     /// The state of the list widget.
@@ -28,6 +31,7 @@ pub struct AppData {
     pub report_status: String,
     /// The output of the report generation.
     pub report_output: Option<String>,
+    pub report_progress: f64,
     /// Sender for the report generation cancellation signal.
     pub report_cancellation_tx: Option<oneshot::Sender<()>>,
     /// Handle to the spawned report generation task.
